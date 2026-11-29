@@ -47,6 +47,14 @@ app.get('/api/health', (request, response) => {
     database: mongoose.connection.readyState,
   })
 })
+app.use('/api', (request, response, next) => {
+  if (mongoose.connection.readyState !== 1) {
+    return response.status(503).json({
+      error: 'Database is unavailable. Ensure MongoDB is running and MONGODB_URI is correct.',
+    })
+  }
+  next()
+})
 app.use('/api', apiRoutes)
 app.use((request, response) => response.status(404).json({ error: 'Route not found' }))
 app.use((error, request, response, next) => {
