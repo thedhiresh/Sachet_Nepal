@@ -1,0 +1,68 @@
+@baseUrl = http://localhost:5000/api
+@token = replace-with-access-token
+@deviceApiKey = replace-with-device-api-key
+
+### Register a user account
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "name": "Example User",
+  "email": "user@example.com",
+  "password": "replace-with-a-long-password"
+}
+
+### Log in
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "replace-with-admin-password"
+}
+
+### Current account
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{token}}
+
+### Rapti status
+GET {{baseUrl}}/regions/rapti/status
+
+### Last 24 hours of readings
+GET {{baseUrl}}/regions/rapti/readings?range=24h
+
+### Send an ESP32 reading
+POST {{baseUrl}}/readings
+X-Device-Api-Key: {{deviceApiKey}}
+Content-Type: application/json
+
+{
+  "deviceId": "rapti-main-01",
+  "distanceCm": 26.4,
+  "flow": 0.8
+}
+
+### Rapti places
+GET {{baseUrl}}/places?region=rapti
+
+### Send contact message
+POST {{baseUrl}}/contact
+Content-Type: application/json
+
+{
+  "name": "Example User",
+  "email": "user@example.com",
+  "message": "Please contact me about Sachet Nepal."
+}
+
+### Configure thresholds (administrator)
+PUT {{baseUrl}}/admin/settings
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "dangerEnterCm": 15,
+  "dangerExitCm": 17,
+  "alertEnterCm": 30,
+  "alertExitCm": 32
+}
