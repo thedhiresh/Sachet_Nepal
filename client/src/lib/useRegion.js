@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { io } from 'socket.io-client'
 import api, { getApiError } from './api.js'
 
+const realtimeEnabled = import.meta.env.VITE_REALTIME_ENABLED !== 'false'
+
 export default function useRegion(region) {
   const [status, setStatus] = useState(null)
   const [readings, setReadings] = useState([])
@@ -34,6 +36,15 @@ export default function useRegion(region) {
     }
   }, [region])
 
+  const loadAlerts = useCallback(async () => {
+    try {
+      const { data } = await api.get(`/regions/${region}/alerts`)
+      setAlerts(data.alerts || [])
+    } catch (requestError) {
+      setError(getApiError(requestError))
+    }
+  }, [region])
+
   useEffect(() => {
     let active = true
     Promise.allSettled([
@@ -55,7 +66,7 @@ export default function useRegion(region) {
   }, [region, range])
 
   useEffect(() => {
-    if (region !== 'rapti') return undefined
+    if (region !== 'rapti' || !realtimeEnabled) return undefined
     const socket = io()
     socket.on('connect', () => {
       setLive(true)
@@ -77,9 +88,15 @@ export default function useRegion(region) {
 
   useEffect(() => {
     if (region !== 'rapti') return undefined
-    const interval = window.setInterval(loadStatus, 60000)
+    const interval = window.setInterval(() => {
+      loadStatus()
+      if (!realtimeEnabled) {
+        loadReadings()
+        loadAlerts()
+      }
+    }, 60000)
     return () => window.clearInterval(interval)
-  }, [region, loadStatus])
+  }, [region, loadStatus, loadReadings, loadAlerts])
 
   return { status, readings, alerts, weather, weatherError, error, loading, range, setRange, reload: loadStatus, loadReadings, live }
 }

@@ -23,12 +23,13 @@ Sachet Nepal is a community water-level monitoring prototype for Nepal. It combi
 - [How to change the website](#how-to-change-the-website)
 - [Tests and production build](#tests-and-production-build)
 - [Troubleshooting](#troubleshooting)
+- [Deploy on Vercel](#deploy-on-vercel)
 - [Deployment checklist](#deployment-checklist)
 
 ## Features and limitations
 
 - Public landing and support pages, account registration and login, a signed-in dashboard, and an administrator area.
-- Rapti status, history, alerts, editable nearby places, and live updates through Socket.IO.
+- Rapti status, history, alerts, and editable nearby places. Local development uses Socket.IO updates; Vercel uses periodic polling.
 - A Koshi demo region with static example status. It is not connected to a live sensor.
 - Server-side threshold configuration with hysteresis to reduce rapid state changes near a boundary.
 - Current weather and air quality from Open-Meteo, cached in memory by the API for five minutes.
@@ -45,7 +46,7 @@ Live Rapti readings require a registered device. The application does not predic
 | Client | React, Vite, React Router, Axios |
 | Styling | CSS in `client\src\index.css`, Tailwind configuration in `client\tailwind.config.js` |
 | Maps and charts | Leaflet / React Leaflet, Recharts |
-| Realtime client | Socket.IO client |
+| Realtime client | Socket.IO client locally; periodic API polling on Vercel |
 | API | Node.js, Express, Socket.IO |
 | Data and validation | MongoDB, Mongoose, Zod |
 | Authentication | bcrypt password hashing, JWT bearer access tokens |
@@ -139,6 +140,7 @@ The template is `server\.env.example`; the application reads the actual configur
 | `ADMIN_EMAIL` | Required for seed | Email for the initial administrator account. |
 | `ADMIN_PASSWORD` | Required for seed | Initial administrator password; at least 12 characters. The seed does not change it for an existing account. |
 | `ADMIN_NAME` | No | Display name for the initial administrator; defaults to `Site Administrator`. |
+| `VITE_REALTIME_ENABLED` | No | Frontend build-time flag. Set to `false` on Vercel to use polling instead of Socket.IO. |
 
 The values in `.env.example` are documentation placeholders, not secure credentials. Replace them before seeding or running outside an isolated local development setup.
 
@@ -281,7 +283,7 @@ All routes are prefixed with `/api`. JSON request bodies are validated on the se
 | `GET` | `/api/admin/messages` | Administrator contact messages |
 | `GET` | `/api/admin/devices` | Administrator device status |
 
-See `server\rest-client.http` for example requests. General API and authentication rate limits are applied in the server. The server emits region reading updates over Socket.IO to clients that join the `rapti` or `koshi` room.
+See `server\rest-client.http` for example requests. General API and authentication rate limits are applied in the server. Local development emits region reading updates over Socket.IO to clients that join the `rapti` or `koshi` room. Vercel Functions are request-based and do not provide the persistent Socket.IO connection used by the local server; the Vercel client refreshes Rapti status, history, and alerts periodically instead.
 
 ## Sensor and alert behavior
 
@@ -407,7 +409,7 @@ Preview the production build locally after building:
 npm run preview --workspace=client
 ```
 
-The Vite preview serves the static client; it does not start the Express API or MongoDB. Configure a production reverse proxy to route `/api` and `/socket.io` to the API service.
+The Vite preview serves the static client; it does not start the Express API or MongoDB. For Vercel deployment, see [Deploy on Vercel](#deploy-on-vercel).
 
 ## Troubleshooting
 
@@ -423,6 +425,64 @@ The Vite preview serves the static client; it does not start the Express API or 
 | Weather or AQI is unavailable | Check API server internet access and Open-Meteo availability. The API caches successful responses for five minutes. |
 | Map tiles are blank | Check browser internet access and OpenStreetMap tile availability/policy. |
 | UI looks stale after a deploy | In production, the service worker may have a cached app shell; reload after clearing the site cache if needed. |
+| Vercel API cannot connect to MongoDB | Confirm `MONGODB_URI` uses the hosted Atlas address, Atlas permits the Vercel deployment's network access, and all required secrets are set in Vercel. |
+
+## Deploy on Vercel
+
+The root `vercel.json` builds the Vite client into `client\dist`, routes `/api/*` to the Express API function, and sends frontend routes such as `/login` and `/dashboard/rapti` to the SPA entry point. The API function reuses the Express routes and lazily connects to MongoDB.
+
+### 1. Prepare MongoDB Atlas
+
+Create a production Atlas cluster and database user with only the permissions the app needs. Copy its connection URI; replace the placeholder username/password and URL-encode special characters in credentials. Configure Atlas Network Access for Vercel using an appropriate static egress IP or private networking option for your plan. Avoid opening the database to all IP addresses as a shortcut.
+
+### 2. Import the repository
+
+In Vercel, import the Git repository containing this project. Set the project **Root Directory** to the repository root (`Sachet_Nepal`), not `client` or `server`. The checked-in `vercel.json` defines the build command (`npm run build`) and output directory (`client/dist`). Keep the npm workspaces and root `package-lock.json` available to the build.
+
+### 3. Add Vercel environment variables
+
+In **Project Settings → Environment Variables**, set the following for **Production** and **Preview** as appropriate:
+
+| Variable | Value |
+|---|---|
+| `MONGODB_URI` | Atlas connection URI for that environment |
+| `JWT_SECRET` | Unique random secret of at least 32 characters |
+| `JWT_EXPIRES_IN` | Optional; defaults to `1h` |
+| `CLIENT_ORIGIN` | Production site origin, e.g. `https://your-project.vercel.app`; comma-separate additional trusted origins |
+| `VITE_REALTIME_ENABLED` | Set to `false` so the Vercel client uses polling rather than attempting a Socket.IO connection |
+
+`CLIENT_ORIGIN` is used for API CORS checks. The API also allows the current Vercel deployment hostname via Vercel's `VERCEL_URL` environment variable. `VITE_REALTIME_ENABLED` is a **build-time** client setting; redeploy after changing it. Never add server secrets with the `VITE_` prefix.
+
+`DEVICE_API_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_NAME` are needed only when running the one-time seed command; the deployed API does not need these plaintext seed values. Keep them in the protected local `.env` used for seeding rather than adding them to Vercel.
+
+### 4. Seed the production database once
+
+The seed script runs from your own machine and uses the root `.env`; it is not run automatically during Vercel builds. In a protected local `.env`, temporarily set the production `MONGODB_URI`, `DEVICE_API_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and optionally `ADMIN_NAME`, then run:
+
+```powershell
+npm run seed
+```
+
+Confirm the command connected to the intended Atlas database. Do not commit `.env`, put credentials in source code, or paste secrets into deployment logs. Running the seed again does not reset an existing administrator password.
+
+### 5. Deploy and verify
+
+Deploy using the Vercel dashboard or the CLI from the repository root:
+
+```powershell
+npx vercel
+npx vercel --prod
+```
+
+After deployment, verify `https://your-domain/api/health` reports `status: "ok"` and `database: 1`; also open `/login` and `/dashboard/rapti` directly to verify SPA deep-link routing. Check Vercel Function logs if an API request returns an error.
+
+### Vercel runtime notes
+
+- MongoDB must be reachable from Vercel Functions; `127.0.0.1` and local MongoDB services are not reachable from the cloud.
+- Vercel functions can scale to multiple instances. The API reuses a MongoDB connection within a warm instance, but MongoDB Atlas connection limits should account for function concurrency.
+- Persistent Socket.IO/WebSocket hosting is not provided by this deployment. The local development server still supports Socket.IO; the Vercel client polls Rapti status, history, and alerts every minute. Use a separate persistent backend or managed realtime provider if near-real-time push updates are required.
+- Weather is fetched by the API function from Open-Meteo. Map tiles are fetched by the user's browser from OpenStreetMap.
+- Vercel does not replace a production database backup plan, verified device installation, or emergency-response review.
 
 ## Deployment checklist
 

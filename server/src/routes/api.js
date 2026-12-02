@@ -113,8 +113,10 @@ router.post('/readings', async (request, response, next) => {
     })
     const io = request.app.get('io')
     const event = { region: region.slug, reading, alert }
-    io.to(region.slug).emit('reading', event)
-    io.to(region.slug).emit('zone-change', event)
+    if (io) {
+      io.to(region.slug).emit('reading', event)
+      io.to(region.slug).emit('zone-change', event)
+    }
     if (zone !== 'SAFE') {
       const subscriptions = await Subscription.find({ region: region.slug, active: true }).lean()
       try {
@@ -126,7 +128,8 @@ router.post('/readings', async (request, response, next) => {
       }
     }
   } else {
-    request.app.get('io').to(region.slug).emit('reading', { region: region.slug, reading })
+    const io = request.app.get('io')
+    if (io) io.to(region.slug).emit('reading', { region: region.slug, reading })
   }
   response.status(201).json({ reading })
 })

@@ -18,7 +18,7 @@ Content-Type: application/json
 
 {
   "email": "admin@example.com",
-  "password": "replace-with-admin-password"
+  "password": "admin-admin"
 }
 
 ### Current account
