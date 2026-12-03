@@ -1,5 +1,16 @@
 const mongoose = require('mongoose')
 
+const PLACE_CATEGORIES = Object.freeze([
+  'Petrol pumps',
+  'Police stations',
+  'Hospitals',
+  'Ambulance services',
+  'Hotels',
+  'NGOs',
+  'Volunteer groups',
+  'Other',
+])
+
 const userSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true, maxlength: 100 },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -9,7 +20,7 @@ const userSchema = new mongoose.Schema({
 
 const placeSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
-  category: { type: String, enum: ['Petrol pumps', 'Police stations', 'Hotels', 'Volunteer groups'], required: true },
+  category: { type: String, enum: PLACE_CATEGORIES, required: true },
   address: { type: String, required: true, trim: true },
   phone: { type: String, default: '' },
   region: { type: String, enum: ['rapti', 'koshi'], required: true, index: true },
@@ -88,6 +99,7 @@ const settingsSchema = new mongoose.Schema({
 }, { timestamps: true })
 
 module.exports = {
+  PLACE_CATEGORIES,
   User: mongoose.models.User || mongoose.model('User', userSchema),
   Place: mongoose.models.Place || mongoose.model('Place', placeSchema),
   Region: mongoose.models.Region || mongoose.model('Region', regionSchema),

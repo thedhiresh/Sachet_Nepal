@@ -4,6 +4,17 @@ export const emergencyContacts = [
   { title: 'Ambulance', number: '102' },
 ]
 
+export const placeCategories = [
+  'Police stations',
+  'Hospitals',
+  'Ambulance services',
+  'Hotels',
+  'NGOs',
+  'Volunteer groups',
+  'Petrol pumps',
+  'Other',
+]
+
 export const safetyAdvice = {
   SAFE: {
     title: 'Conditions are currently safe',

@@ -1,13 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ArrowUpRight, MapPin, Phone, Search, Shield, Users } from 'lucide-react'
 import MapView from '../components/MapView.jsx'
 import api, { getApiError } from '../lib/api.js'
-import { distanceKm, raptiCenter } from '../lib/map.js'
+import { placeCategories } from '../lib/content.js'
+import { distanceKm, koshiCenter, raptiCenter } from '../lib/map.js'
 
-const categories = ['All places', 'Petrol pumps', 'Police stations', 'Hotels', 'Volunteer groups']
-const basePoint = { latitude: raptiCenter[0], longitude: raptiCenter[1] }
+const categories = ['All places', ...placeCategories]
 
 export default function PlacesPage() {
+  const [searchParams] = useSearchParams()
+  const region = searchParams.get('region') === 'koshi' ? 'koshi' : 'rapti'
+  const isDemo = region === 'koshi'
+  const regionName = isDemo ? 'Koshi (demo)' : 'Rapti · Bharatpur'
+  const regionCenter = isDemo ? koshiCenter : raptiCenter
+  const basePoint = { latitude: regionCenter[0], longitude: regionCenter[1] }
   const [places, setPlaces] = useState([])
   const [category, setCategory] = useState('All places')
   const [query, setQuery] = useState('')
@@ -15,11 +22,14 @@ export default function PlacesPage() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    api.get('/places?region=rapti')
-      .then(({ data }) => setPlaces(data.places))
+    api.get(`/places?region=${region}`)
+      .then(({ data }) => {
+        setPlaces(data.places || [])
+        setError('')
+      })
       .catch((requestError) => setError(getApiError(requestError)))
       .finally(() => setLoading(false))
-  }, [])
+  }, [region])
 
   const filteredPlaces = useMemo(() => places.filter((place) => {
     const matchesCategory = category === 'All places' || place.category === category
@@ -28,7 +38,7 @@ export default function PlacesPage() {
   }), [places, category, query])
 
   return <div className="page-stack">
-    <div className="page-intro-row"><div><span className="section-kicker">RAPTI · BHARATPUR</span><h2>Places in Rapti</h2><p>Nearby community resources. Placeholder contact details must be verified before use.</p></div><span className="editable-note"><Shield size={15} />Admin-editable listings</span></div>
+    <div className="page-intro-row"><div><span className="section-kicker">{regionName.toUpperCase()}</span><h2>Nearby help · {isDemo ? 'Koshi' : 'Rapti'}</h2><p>Nearby community resources. Placeholder contact details must be verified before use.</p></div><span className="editable-note"><Shield size={15} />Admin-editable listings</span></div>
     <div className="places-toolbar"><div className="category-tabs" role="tablist" aria-label="Filter by resource category">{categories.map((item) => <button key={item} role="tab" aria-selected={category === item} className={category === item ? 'selected' : ''} onClick={() => setCategory(item)}>{item}</button>)}</div><label className="places-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search nearby places" aria-label="Search nearby places" /></label></div>
     {error && <div className="inline-alert" role="alert">{error}</div>}
     <div className="places-layout">
@@ -43,7 +53,7 @@ export default function PlacesPage() {
         })}</div> : <div className="empty-state"><span><MapPin size={20} /></span><h4>No places match this filter</h4><p>Try a different search or category.</p></div>}
         <p className="placeholder-warning"><Shield size={15} />These are editable placeholder listings, not verified or guaranteed emergency services.</p>
       </section>
-      <section className="panel places-map-panel"><div className="panel-heading"><div><span className="section-kicker">MAP VIEW</span><h3>Bharatpur, Chitwan</h3></div><span className="map-key"><i />Rapti area</span></div><MapView places={filteredPlaces} center={raptiCenter} zoom={12} className="places-map" /><div className="map-caption"><MapPin size={14} />Approximate locations. Confirm directions and availability locally.</div></section>
+      <section className="panel places-map-panel"><div className="panel-heading"><div><span className="section-kicker">MAP VIEW</span><h3>{isDemo ? 'Koshi demo area' : 'Bharatpur, Chitwan'}</h3></div><span className="map-key"><i />{isDemo ? 'Koshi demo' : 'Rapti area'}</span></div><MapView key={region} places={filteredPlaces} center={regionCenter} zoom={12} className="places-map" /><div className="map-caption"><MapPin size={14} />Approximate locations. Confirm directions and availability locally.</div></section>
     </div>
   </div>
 }

@@ -221,7 +221,7 @@ Sachet_Nepal\
 | `/dashboard` | Dashboard overview | Signed in |
 | `/dashboard/rapti` | Rapti live region dashboard | Signed in |
 | `/dashboard/koshi` | Koshi demo dashboard | Signed in |
-| `/dashboard/places` | Nearby resources | Signed in |
+| `/dashboard/places` | Nearby help directory; supports `?region=koshi` for Koshi demo listings | Signed in |
 | `/dashboard/profile` | User profile | Signed in |
 | `/admin` | User, settings, review, device and message management | Administrator |
 
@@ -252,6 +252,8 @@ The seed is in `server\src\scripts\seed.js`. It creates these demo entities:
 - **Koshi**: demo-only region with static example status.
 - **`rapti-main-01`**: seeded Rapti device.
 - **Nearby places**: editable placeholder data. Names, numbers, addresses, and coordinates are not verified emergency listings.
+
+The dashboard's **Places → Nearby help** directory supports police stations, hospitals, ambulance services, hotels, NGOs, volunteer groups, petrol pumps, and other resources. Administrators can add, edit, and remove entries from **Admin tools → Places**. Each record stores its region, name, category, address, optional phone number, and map coordinates. Only add real emergency contacts after verifying them locally; new categories do not automatically create or imply verified service listings.
 
 ## API reference
 

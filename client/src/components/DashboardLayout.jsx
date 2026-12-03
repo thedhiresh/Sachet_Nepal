@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { Activity, Bell, ChevronDown, ChevronRight, CircleHelp, LayoutDashboard, LogOut, MapPinned, Menu, Moon, Mountain, PhoneCall, Shield, Sun, X } from 'lucide-react'
+import { Activity, Bell, ChevronDown, CircleHelp, LayoutDashboard, LogOut, MapPinned, Menu, Moon, Mountain, PhoneCall, Shield, Sun, X } from 'lucide-react'
 import { emergencyContacts } from '../lib/content.js'
 import { useAuth } from '../lib/useAuth.js'
 
@@ -14,12 +14,15 @@ const titles = {
 
 export default function DashboardLayout({ language, toggleLanguage, dark, toggleTheme, onLogout }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [placesExpanded, setPlacesExpanded] = useState(true)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [noticeOpen, setNoticeOpen] = useState(false)
   const { user } = useAuth()
   const location = useLocation()
-  const title = titles[location.pathname] || 'Dashboard'
+  const title = location.pathname === '/dashboard/places' && new URLSearchParams(location.search).get('region') === 'koshi'
+    ? 'Nearby help · Koshi'
+    : titles[location.pathname] || 'Dashboard'
+  const placesRegion = location.pathname.includes('/dashboard/koshi') ? 'koshi' : 'rapti'
+  const placesPath = `/dashboard/places?region=${placesRegion}`
 
   return (
     <div className="dashboard-app">
@@ -29,14 +32,14 @@ export default function DashboardLayout({ language, toggleLanguage, dark, toggle
         <div className="sidebar-caption">MONITORING</div>
         <nav className="dashboard-nav" aria-label="Dashboard navigation">
           <NavLink end to="/dashboard" onClick={() => setSidebarOpen(false)}><LayoutDashboard size={18} />Home</NavLink>
-          <button className={`nav-parent ${location.pathname.includes('/dashboard/rapti') || location.pathname.includes('/dashboard/koshi') || location.pathname.includes('/dashboard/places') ? 'nav-active' : ''}`} onClick={() => setPlacesExpanded((open) => !open)} aria-expanded={placesExpanded}>
-            <MapPinned size={18} />Places{placesExpanded ? <ChevronDown className="nav-chevron" size={15} /> : <ChevronRight className="nav-chevron" size={15} />}
-          </button>
-          {placesExpanded && <div className="subnav">
+          <NavLink className="nav-parent" to={placesPath} onClick={() => setSidebarOpen(false)}>
+            <MapPinned size={18} />Places
+          </NavLink>
+          <div className="subnav">
             <NavLink to="/dashboard/rapti" onClick={() => setSidebarOpen(false)}><span className="subnav-dot dot-live" />Rapti<span className="live-tag">LIVE</span></NavLink>
             <NavLink to="/dashboard/koshi" onClick={() => setSidebarOpen(false)}><span className="subnav-dot dot-demo" />Koshi<span className="demo-tag">DEMO</span></NavLink>
-            <NavLink to="/dashboard/places" onClick={() => setSidebarOpen(false)}><span className="subnav-dot dot-places" />Nearby help</NavLink>
-          </div>}
+            <NavLink to={placesPath} onClick={() => setSidebarOpen(false)}><span className="subnav-dot dot-places" />Nearby help</NavLink>
+          </div>
           <NavLink to="/support" onClick={() => setSidebarOpen(false)}><CircleHelp size={18} />Support / Contact</NavLink>
           {user?.role === 'admin' && <NavLink to="/admin" onClick={() => setSidebarOpen(false)}><Shield size={18} />Admin tools</NavLink>}
         </nav>

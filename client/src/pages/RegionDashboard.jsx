@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Activity, AlertTriangle, ArrowDownToLine, ArrowRight, Bell, CheckCircle2, ExternalLink, Info, MapPin, Radio, Shield, Thermometer, Wifi, WifiOff, Wind, Waves } from 'lucide-react'
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -6,7 +6,7 @@ import MapView from '../components/MapView.jsx'
 import useRegion from '../lib/useRegion.js'
 import api, { getApiError } from '../lib/api.js'
 import { safetyAdvice } from '../lib/content.js'
-import { raptiCenter } from '../lib/map.js'
+import { koshiCenter, raptiCenter } from '../lib/map.js'
 
 const demoReadings = Array.from({ length: 14 }, (_, index) => ({
   timestamp: new Date(Date.now() - (13 - index) * 2 * 60 * 60 * 1000).toISOString(),
@@ -69,6 +69,8 @@ function SubscriptionForm() {
 export default function RegionDashboard({ region }) {
   const isDemo = region === 'koshi'
   const data = useRegion(region)
+  const [places, setPlaces] = useState([])
+  const [placesError, setPlacesError] = useState('')
   const status = data.status?.status
   const zone = isDemo ? 'ALERT' : status?.zone
   const noReading = !isDemo && status?.distanceCm == null
@@ -86,6 +88,25 @@ export default function RegionDashboard({ region }) {
 
   const flow = status?.flow ?? (noReading ? null : 0.6)
   const flowLabel = status?.flow != null ? 'Sensor reading' : flow == null ? 'Waiting for sensor' : 'Simulated estimate'
+  const gaugeDistanceCm = status?.distanceCm ?? (isDemo ? 27 : null)
+  const gaugeFillPercent = gaugeDistanceCm == null ? 4 : Math.min(95, Math.max(12, 100 - gaugeDistanceCm))
+  const placeDirectoryPath = `/dashboard/places?region=${region}`
+  const mapCenter = isDemo ? koshiCenter : raptiCenter
+
+  useEffect(() => {
+    let active = true
+    api.get(`/places?region=${region}`)
+      .then(({ data: response }) => {
+        if (active) {
+          setPlaces(response.places || [])
+          setPlacesError('')
+        }
+      })
+      .catch((requestError) => {
+        if (active) setPlacesError(getApiError(requestError))
+      })
+    return () => { active = false }
+  }, [region])
 
   return <div className="page-stack">
     {isDemo && <div className="demo-ribbon"><Info size={16} /><span><strong>Demo data</strong> — Koshi is static sample data and has no live device connection.</span></div>}
@@ -94,7 +115,7 @@ export default function RegionDashboard({ region }) {
 
     <section className={`hero-status-panel zone-panel-${noReading ? 'unknown' : (zone || 'SAFE').toLowerCase()}`}>
       <div className="hero-status-copy"><span className="status-eyebrow"><span className={`status-live-dot ${data.live ? 'is-live' : 'is-not-live'}`} />{isDemo ? 'SAMPLE STATUS' : data.live ? 'LIVE UPDATES CONNECTED' : 'LIVE UPDATES RECONNECTING'}</span><div className="hero-zone-line"><h3>{noReading ? 'AWAITING READING' : zone}</h3><StatusIndicator zone={zone || 'SAFE'} noReading={noReading} /></div><p>{noReading ? 'No reading received yet. This does not indicate safe conditions.' : zone === 'DANGER' ? 'Water level is in the danger zone. Follow official local instructions.' : zone === 'ALERT' ? 'Water is approaching the alert threshold. Prepare and monitor official notices.' : 'Current reading is above the alert threshold.'}</p><div className="hero-status-meta"><span><Activity size={15} />{status?.distanceCm == null ? '—' : `${status.distanceCm} cm`}<small>distance to water</small></span><span><Radio size={15} />{formatTime(status?.timestamp)}<small>last updated</small></span></div></div>
-      <div className="hero-status-visual"><div className="water-gauge"><div className="gauge-track"><div className="gauge-fill" style={{ height: `${noReading ? 4 : Math.min(95, Math.max(12, 100 - status.distanceCm))}%` }} /><span className="gauge-mark gauge-safe" /><span className="gauge-mark gauge-alert" /><span className="gauge-mark gauge-danger" /></div><div className="gauge-labels"><span>SAFE <small>&gt; {thresholds.alertEnterCm} cm</small></span><span>ALERT <small>≤ {thresholds.alertEnterCm} cm</small></span><span>DANGER <small>≤ {thresholds.dangerEnterCm} cm</small></span></div></div><small className="gauge-caption">Thresholds configured by an administrator. Field calibration required.</small></div>
+      <div className="hero-status-visual"><div className="water-gauge"><div className="gauge-track"><div className="gauge-fill" style={{ height: `${gaugeFillPercent}%` }} /><span className="gauge-mark gauge-safe" /><span className="gauge-mark gauge-alert" /><span className="gauge-mark gauge-danger" /></div><div className="gauge-labels"><span>SAFE <small>&gt; {thresholds.alertEnterCm} cm</small></span><span>ALERT <small>≤ {thresholds.alertEnterCm} cm</small></span><span>DANGER <small>≤ {thresholds.dangerEnterCm} cm</small></span></div></div><small className="gauge-caption">Thresholds configured by an administrator. Field calibration required.</small></div>
     </section>
 
     <section className="metric-grid" aria-label="Current environmental data">
@@ -122,7 +143,7 @@ export default function RegionDashboard({ region }) {
 
     <div className="region-grid region-lower-grid">
       <section className="panel checklist-panel"><div className="panel-heading"><div><span className="section-kicker">BE PREPARED</span><h3>Evacuation checklist</h3></div><button className="icon-button print-button" onClick={() => window.print()} aria-label="Print evacuation checklist"><ArrowDownToLine size={17} /></button></div><div className="checklist-items"><label><input type="checkbox" /> Drinking water and essential medicines</label><label><input type="checkbox" /> Identification and important documents</label><label><input type="checkbox" /> Charged phone, power bank, and torch</label><label><input type="checkbox" /> Family meeting point and safe route</label></div><small>Adapt this checklist to local authority guidance.</small></section>
-      <section className="panel nearby-preview"><div className="panel-heading"><div><span className="section-kicker">LOCAL RESOURCES</span><h3>Places in {isDemo ? 'Koshi' : 'Rapti'}</h3></div><Link to="/dashboard/places">See places<ExternalLink size={14} /></Link></div><MapView places={[]} center={raptiCenter} zoom={12} className="resource-map" /><div className="nearby-preview-foot"><span><MapPin size={14} />Editable placeholder listings</span><Link to="/dashboard/places">Browse places<ArrowRight size={14} /></Link></div></section>
+      <section className="panel nearby-preview"><div className="panel-heading"><div><span className="section-kicker">LOCAL RESOURCES</span><h3>Nearby help in {isDemo ? 'Koshi' : 'Rapti'}</h3></div><Link to={placeDirectoryPath}>See places<ExternalLink size={14} /></Link></div>{placesError && <div className="inline-alert" role="alert">{placesError}</div>}<MapView key={region} places={places} center={mapCenter} zoom={12} className="resource-map" /><div className="nearby-preview-foot"><span><MapPin size={14} />{places.length} editable listing{places.length === 1 ? '' : 's'} · verify before relying</span><Link to={placeDirectoryPath}>Browse places<ArrowRight size={14} /></Link></div></section>
     </div>
     <div className="safety-disclaimer"><AlertTriangle size={16} /><span>Prototype only. Measurements and thresholds are not field-calibrated. Follow official forecasts and instructions; do not rely on this site as the sole basis for an emergency decision.</span></div>
   </div>

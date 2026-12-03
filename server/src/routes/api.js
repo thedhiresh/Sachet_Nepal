@@ -3,7 +3,7 @@ const bcrypt = require('bcryptjs')
 const { z } = require('zod')
 const mongoose = require('mongoose')
 const {
-  User, Place, Region, Device, Reading, Alert, Review,
+  PLACE_CATEGORIES, User, Place, Region, Device, Reading, Alert, Review,
   ContactMessage, Subscription, Settings,
 } = require('../models')
 const { authenticate, requireAdmin, signAccessToken } = require('../middleware/auth')
@@ -205,7 +205,7 @@ router.get('/places', async (request, response) => {
 
 const placeSchema = z.object({
   name: z.string().trim().min(2).max(120),
-  category: z.enum(['Petrol pumps', 'Police stations', 'Hotels', 'Volunteer groups']),
+  category: z.enum(PLACE_CATEGORIES),
   address: z.string().trim().min(3).max(250),
   phone: z.string().trim().max(40).optional().default(''),
   region: z.enum(['rapti', 'koshi']),
