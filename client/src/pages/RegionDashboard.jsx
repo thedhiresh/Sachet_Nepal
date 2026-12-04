@@ -28,7 +28,7 @@ function StatusIndicator({ zone, noReading }) {
   return <span className={`status-pill status-${zone.toLowerCase()}`}><i />{zone}</span>
 }
 
-function SubscriptionForm() {
+function SubscriptionForm({ region }) {
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [telegramChatId, setTelegramChatId] = useState('')
@@ -46,7 +46,7 @@ function SubscriptionForm() {
         email,
         ...(phone ? { phone } : {}),
         ...(telegramChatId ? { telegramChatId } : {}),
-        region: 'rapti',
+        region,
       })
       setMessage(data.message)
       setEmail('')
@@ -139,7 +139,7 @@ export default function RegionDashboard({ region }) {
       <section className="panel device-panel"><div className="panel-heading"><div><span className="section-kicker">SENSOR HEALTH</span><h3>Device status</h3></div><Radio size={18} /></div><div className="device-health-list"><div><span>Device ID</span><strong>{status?.deviceId || (isDemo ? 'KOSHI-DEMO' : 'Not configured')}</strong></div><div><span>Connection</span><strong className={status?.deviceOnline ? 'health-online' : 'health-offline'}><i />{isDemo ? 'Demo only' : status?.deviceOnline ? 'Online' : 'Offline / waiting'}</strong></div><div><span>Last seen</span><strong>{formatTime(status?.timestamp)}</strong></div><div><span>Signal / battery</span><strong>{status?.signal != null || status?.battery != null ? `${status.signal ?? '—'}% / ${status.battery ?? '—'}%` : 'Not reported'}</strong></div></div></section>
     </div>
 
-    {!isDemo && <section className="panel subscription-panel"><div className="subscription-copy"><span className="subscription-icon"><Bell size={20} /></span><div><span className="section-kicker">STAY INFORMED</span><h3>Subscribe to Rapti alerts</h3><p>Email alerts are stored securely. SMS and Telegram can be connected through notification adapters.</p></div></div><SubscriptionForm /></section>}
+    <section className="panel subscription-panel"><div className="subscription-copy"><span className="subscription-icon"><Bell size={20} /></span><div><span className="section-kicker">STAY INFORMED</span><h3>Subscribe to {isDemo ? 'Koshi' : 'Rapti'} alerts</h3><p>{isDemo ? 'Koshi is a demo region. Save your contact preference, but no live sensor alerts are currently connected.' : 'Email alerts are stored securely. SMS and Telegram can be connected through notification adapters.'}</p></div></div><SubscriptionForm region={region} /></section>
 
     <div className="region-grid region-lower-grid">
       <section className="panel checklist-panel"><div className="panel-heading"><div><span className="section-kicker">BE PREPARED</span><h3>Evacuation checklist</h3></div><button className="icon-button print-button" onClick={() => window.print()} aria-label="Print evacuation checklist"><ArrowDownToLine size={17} /></button></div><div className="checklist-items"><label><input type="checkbox" /> Drinking water and essential medicines</label><label><input type="checkbox" /> Identification and important documents</label><label><input type="checkbox" /> Charged phone, power bank, and torch</label><label><input type="checkbox" /> Family meeting point and safe route</label></div><small>Adapt this checklist to local authority guidance.</small></section>

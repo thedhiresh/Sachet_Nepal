@@ -51,7 +51,7 @@ export default function useRegion(region) {
       api.get(`/regions/${region}/status`),
       api.get(`/regions/${region}/readings?range=${range}`),
       api.get(`/regions/${region}/alerts`),
-      region === 'rapti' ? api.get(`/regions/${region}/weather`) : Promise.resolve({ data: null }),
+      api.get(`/regions/${region}/weather`),
     ]).then((results) => {
       if (!active) return
       if (results[0].status === 'fulfilled') setStatus(results[0].value.data)
